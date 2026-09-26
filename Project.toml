@@ -1,0 +1,24 @@
+name = "TITS26_SI"
+uuid = "74748e9c-6575-4721-a5e7-789877a1f3ff"
+version = "0.1.0"
+authors = ["Nicola Mignoni"]
+
+[deps]
+Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
+Infiltrator = "5903a43b-9cc3-4c30-8d17-598619ec4e9b"
+JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
+Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
+
+[compat]
+Distributions = "0.25.131"
+Infiltrator = "1.9.11"
+JuMP = "1.31.2"
+Random = "1.11.0"
+SparseArrays = "1.12.0"
+StaticArrays = "1.9.22"
+StatsBase = "0.34.13"
+Unitful = "1.29.0"
