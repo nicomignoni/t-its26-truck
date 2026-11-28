@@ -1,0 +1,15 @@
+{
+  "name": "Heavy delivery truck",
+  "description": "Illustrative vehicle profile; values are assumptions, not measurements of a specific truck.",
+  "parameters": {
+    "empty_truck_mass": { "value": 14000.0, "unit": "kg", "symbol": "m_min" },
+    "minimum_acceleration": { "value": -2.5, "unit": "m/s^2", "symbol": "u_min" },
+    "maximum_acceleration": { "value": 1.0, "unit": "m/s^2", "symbol": "u_max" },
+    "fuel_tank_capacity": { "value": 500.0, "unit": "L", "symbol": "S_max" },
+    "rolling_resistance_coefficient": { "value": 0.006, "unit": "1", "symbol": "c" },
+    "drag_coefficient": { "value": 0.60, "unit": "1", "symbol": "C" },
+    "frontal_area": { "value": 10.0, "unit": "m^2", "symbol": "A" },
+    "fuel_rate_linear_coefficient": { "value": 8.0e-8, "unit": "L/(s W)", "symbol": "alpha_1" },
+    "fuel_rate_quadratic_coefficient": { "value": 7.0e-14, "unit": "L/(s W^2)", "symbol": "alpha_2" }
+  }
+}

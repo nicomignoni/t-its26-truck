@@ -1,1 +1,3 @@
-julia -i --project=. src/run.jl
+#!/bin/sh
+project=$(dirname "$(realpath "$0")")
+exec julia --project="$project" "$project/src/run.jl" "$@"
