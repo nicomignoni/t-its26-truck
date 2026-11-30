@@ -71,6 +71,7 @@ end
 Base.@kwdef struct Settings
     max_segment_s::Float64 = 240
     accel_change_per_m::Float64 = 0.006
+    velocity_change_per_m::Float64 = 0.01
     seconds_per_liter::Float64 = 2
     time_price::Float64 = 30/3600
     fuel_price::Float64 = 1.7

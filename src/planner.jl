@@ -30,6 +30,7 @@ function solve_plan(
     @expression(m, avg[j = 1:n], (v[j - 1]+v[j])/2)
     @constraint(m, [j=1:n], v[j]^2-v[j - 1]^2 == 2*r.d*a[j])
     @constraint(m, [j=1:n], -s.accel_change_per_m*r.d <= a[j]-a[j - 1] <= s.accel_change_per_m*r.d)
+    @constraint(m, [j=1:n], -s.velocity_change_per_m*r.d <= v[j]-v[j - 1] <= s.velocity_change_per_m*r.d)
     @constraint(m, [j=1:n], dt[j]*avg[j] == r.d)
     @expression(m, p[j = 1:n], power(avg[j], a[j], mass[j], r.slope[j], t)/1000)
     # kW keeps the nonlinear power terms well scaled.
@@ -118,7 +119,7 @@ function solve_plan(
             clock += r.unload[j]+s.seconds_per_liter*bought
             set_start_value(dep[j], clock)
         end
-        @objective(m, Min, s.time_price*(dep[n]-start)+s.fuel_price*sum(refill))
+        @objective(m, Min, s.time_price*(dep[n]-start)+s.fuel_price*(sum(refill)+sum(burn)))
     end
     optimize!(m)
     is_solved_and_feasible(m) || return nothing
@@ -145,6 +146,7 @@ function recover(r, t, s, start, fuel, plan, stops)
     a = diff(v .^ 2)/(2*r.d)
     all((0 .- tol .<= v[2:end]) .& (v[2:end] .<= r.limit .+ tol)) &&
     maximum(dt)<=s.max_segment_s+tol &&
+    maximum(abs, diff(v))<=s.velocity_change_per_m*r.d+tol &&
     minimum(a)>=t.amin-tol &&
     maximum(a)<=t.amax+tol &&
     maximum(abs, diff([0; a]))<=s.accel_change_per_m*r.d+tol || return nothing
@@ -188,7 +190,7 @@ function recover(r, t, s, start, fuel, plan, stops)
         elapsed,
         predicted = plan.predicted,
         smooth = smooth_clock-start,
-        cost = s.time_price*elapsed+s.fuel_price*sum(refill),
+        cost = s.time_price*elapsed+s.fuel_price*(sum(refill)+sum(burn)),
     )
 end
 

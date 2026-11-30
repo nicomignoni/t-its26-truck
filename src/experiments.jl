@@ -179,6 +179,7 @@ function main(;
     min(
         s.max_segment_s,
         s.accel_change_per_m,
+        s.velocity_change_per_m,
         s.positive_width,
         s.indicator_s,
         s.product_tolerance,
@@ -192,6 +193,21 @@ function main(;
         (focus=isempty(loc) ? nothing : loc[argmin((r.closing[loc]-r.opening[loc]) ./ r.period[loc])])
     isnothing(focus) || focus in loc || error("Focus must be a delivery endpoint")
     mkpath(out)
+    config = Dict(
+        "road" => abspath(road),
+        "truck" => abspath(truck),
+        "initial_fuel_L" => initial_fuel,
+        "departure_s" => start,
+        "sweep_span_s" => sweep_span,
+        "sweep_points" => sweep_points,
+        "focus_endpoint" => focus,
+        "settings" => Dict(string(k) => getfield(s, k) for k in fieldnames(Settings)),
+        "julia_version" => string(VERSION),
+    )
+    open(joinpath(out, "run_config.json"), "w") do io
+        JSON.print(io, config, 2)
+        println(io)
+    end
     set_theme!(
         merge(
             Theme(fontsize = 13, Legend = (framevisible = false, labelsize = 12)),

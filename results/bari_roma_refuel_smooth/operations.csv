@@ -1,0 +1,4 @@
+Method,Feasible,Paired,Trip min,Wait min,Buy L,Burn L,Cost %
+Joint,5/6,5,598.9709,0.0,22.3464,118.3351,0.0
+Sequential,0/6,0,NA,NA,NA,NA,NA
+Window-blind,3/6,2,625.9856,0.0,17.8495,117.8372,3.6149
