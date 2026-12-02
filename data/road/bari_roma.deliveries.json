@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Interporto Campano, Nola",
+    "lat": 40.963562, "lon": 14.482518,
+    "source": "https://bdt.autorita-trasporti.it/catalogo-opendata/dataset/?id=10",
+    "payload_kg": 6000, "unload_s": 1800, "opening_s": 28800, "closing_s": 43200, "period_s": 86400,
+    "assumptions": "Illustrative consignment, unloading time and 08:00–12:00 receiving window."
+  },
+  {
+    "name": "Centro Agroalimentare Roma, Guidonia Montecelio",
+    "lat": 41.9353764, "lon": 12.658369,
+    "source": "https://agroalimroma.it/contatti/",
+    "hours_source": "https://agroalimroma.it/orari-di-apertura/",
+    "payload_kg": 8000, "unload_s": 2700, "opening_s": 43200, "closing_s": 64800, "period_s": 86400,
+    "assumptions": "Illustrative consignment and unloading time. Weekday produce-market opening hours serve as a proxy for receiving; the model repeats this weekday."
+  }
+]
