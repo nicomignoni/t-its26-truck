@@ -1,7 +1,7 @@
 module Simulation
 
 import CSV
-using JuMP, Ipopt, JSON, Statistics
+using JuMP, Ipopt, JSON
 using CairoMakie
 
 const ROOT = dirname(@__DIR__)
@@ -49,11 +49,11 @@ end
 function load_truck(path)
     data = JSON.parsefile(path)["parameters"]
     function parameter(key, unit)
-        p = data[key]
-        p["unit"] == unit || error("Expected $unit for $key")
-        v = Float64(p["value"])
-        isfinite(v) && (key == "minimum_acceleration" ? v < 0 : v > 0) || error("Invalid $key")
-        v
+        entry = data[key]
+        entry["unit"] == unit || error("Expected $unit for $key")
+        value = Float64(entry["value"])
+        isfinite(value) && (key == "minimum_acceleration" ? value < 0 : value > 0) || error("Invalid $key")
+        value
     end
     (;
         mass = parameter("empty_truck_mass", "kg"),
@@ -82,39 +82,40 @@ Base.@kwdef struct Settings
     refill_threshold::Float64 = 0.01
 end
 
-segment_mass(r, t) = t.mass .+ reverse(cumsum(reverse(r.payload)))
-function power(v, a, m, slope, t)
-    force = m*(a + 9.81*(t.rolling + sin(slope))) + (0.5*1.1839*t.drag*t.area)*v^2
-    v*force
+segment_mass(road_data, truck_data) = truck_data.mass .+ reverse(cumsum(reverse(road_data.payload)))
+function power(velocity, acceleration, mass, slope, truck_data)
+    force = mass*(acceleration + 9.81*(truck_data.rolling + sin(slope))) +
+        (0.5*1.1839*truck_data.drag*truck_data.area)*velocity^2
+    velocity*force
 end
 positive(x, e) = x < 0 ? e^2/(2*(hypot(x, e)-x)) : (x+hypot(x, e))/2
-fuel_rate(p, t) = t.linear*p + t.quadratic*p^2
+fuel_rate(power, truck_data) = truck_data.linear*power + truck_data.quadratic*power^2
 
 function exact_wait(arrival, opening, closing, period)
     phase = mod(arrival, period)
     phase > closing ? period+opening-phase : max(opening-phase, 0)
 end
 
-function smooth_wait(a, lo, hi, k, max_index, s)
+function smooth_wait(arrival, opening, closing, period, max_index, settings)
     # The floor kernels have disjoint interiors. At most one term is fractional.
-    x = a/k
-    i = clamp(round(Int, x), 0, max_index)
-    f = if i == 0
-        zero(x)
+    cycle_position = arrival/period
+    nearest_cycle = clamp(round(Int, cycle_position), 0, max_index)
+    smoothed_cycle = if nearest_cycle == 0
+        zero(cycle_position)
     else
-        y = clamp(((x-i)/s.floor_width+1)/2, 0, 1)
-        i-1 + y^3*(10+y*(-15+6y))
+        transition = clamp(((cycle_position-nearest_cycle)/settings.floor_width+1)/2, 0, 1)
+        nearest_cycle-1 + transition^3*(10+transition*(-15+6transition))
     end
-    phase = a-k*f
-    z = (phase-hi)/s.indicator_s
-    sigmoid = z >= 0 ? inv(1+exp(-z)) : exp(z)/(1+exp(z))
-    positive(lo-phase, s.positive_width) + sigmoid*(k+lo-phase)
+    phase = arrival-period*smoothed_cycle
+    scaled_closing = (phase-closing)/settings.indicator_s
+    sigmoid = scaled_closing >= 0 ? inv(1+exp(-scaled_closing)) : exp(scaled_closing)/(1+exp(scaled_closing))
+    positive(opening-phase, settings.positive_width) + sigmoid*(period+opening-phase)
 end
-horizon(r, t, s, start) =
+horizon(road_data, truck_data, settings, start) =
     start +
-    length(r.limit)*s.max_segment_s +
-    count(r.station)*t.capacity*s.seconds_per_liter +
-    sum(r.period-r.closing+r.opening+r.unload)
+    length(road_data.limit)*settings.max_segment_s +
+    count(road_data.station)*truck_data.capacity*settings.seconds_per_liter +
+    sum(road_data.period-road_data.closing+road_data.opening+road_data.unload)
 
 include("planner.jl")
 include("experiments.jl")

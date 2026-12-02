@@ -7,13 +7,21 @@ julia --project=src/julia -e 'using Pkg; Pkg.instantiate()'
 src/julia/run
 ```
 
-The default run writes PDFs, CSV data, a run configuration JSON and LaTeX table bodies to `src/julia/results`. To change the inputs, pass the following positional arguments in order. Paths are relative to the calling directory.
+The default run compares the joint, sequential and window-blind methods for one initial state. It writes `trials.csv`, `run_config.json`, a route snapshot, and comparison figures. Override the inputs with positional arguments:
 
 ```sh
-src/julia/run path/to/road.csv path/to/truck.json path/to/output 1.2 0 360 14
+src/julia/run path/to/road.csv path/to/truck.json path/to/output 1.2 0 360
 ```
 
-The optional arguments specify initial fuel in liters, initial clock time in seconds, departure sweep span in seconds and the delivery endpoint to track. An eighth positional argument sets the maximum traversal time per segment in seconds. The default tracked delivery has the narrowest window relative to its period. The Julia entry point `Simulation.main(; road, truck, out, initial_fuel, start, sweep_span, sweep_points, focus, settings)` also accepts a `Simulation.Settings` object for costs, smoothing widths and operational limits.
+The last three arguments are initial fuel in liters, departure time in seconds, and the maximum traversal time per segment in seconds. The Julia entry point `Simulation.main(; road, truck, out, initial_fuel, start, settings)` also accepts a `Simulation.Settings` object for costs, smoothing widths and operational limits.
+
+Recreate the figures from `route_data.json` without solving again:
+
+```sh
+julia --project=src/julia src/julia/src/plot.jl path/to/output
+```
+
+The snapshot includes the road and delivery data. The command replaces the figures in the output directory.
 
 ## Input data
 
@@ -58,24 +66,12 @@ Each optional delivery in the JSON array specifies its coordinates and the five 
 
 The trip starts at Interporto Regionale della Puglia in Bari, makes one delivery at Interporto Campano in Nola, and finishes at Centro Agroalimentare Roma in Guidonia Montecelio. Bari and Nola coordinates come from the transport regulator's open 2023 freight-terminal dataset (CC BY 4.0). Rome's destination is taken from the market operator's published site location. The two loads, service times and Nola appointment are scenario inputs. The Roma window uses the produce market's weekday opening hours as a proxy for receipt. The periodic model represents repeated weekdays. [ART freight-terminal data](https://bdt.autorita-trasporti.it/catalogo-opendata/dataset/?id=10) · [Roma market location](https://agroalimroma.it/contatti/) · [Roma market hours](https://agroalimroma.it/orari-di-apertura/)
 
-The target 1 km step is a compromise for intercity experiments. The generator divides the entire polyline into equal cells and includes the destination exactly. Halving the requested step roughly doubles the number of speed, time and fuel states. At the example's origin, the first cell includes a 20 km/h limit. Starting from rest with the manuscript's average-speed equation requires at least 359 s to traverse this cell. The example uses a 480 s bound per cell, 200 L initial fuel, and a 06:00 local departure.
-
-Run the existing comparison suite on this CSV with a separate output directory. Endpoint 244 is Nola. The sweep moves departure from 06:00 to 07:00.
-
-```sh
-src/julia/run src/julia/data/road/bari_roma.csv src/julia/data/truck/heavy_delivery_truck.json \
-  src/julia/results/bari_roma 200 21600 3600 244 480
-```
+The target 1 km step is a compromise for intercity experiments. The example uses a 480 s bound per cell. The manuscript's comparison uses 120 L initial fuel and an 08:00 departure; its spatial velocity-change bound is 0.0042 (m/s)/m. Reproduce the reported scenarios and figures with the scripts documented in `results/bari_roma_comparison_search/README.md`.
 
 ## Experiments and interpretation
 
-- **Route.** The first paired instance supplies the speed, fuel and clock profiles. The exact clock includes driving, waiting, unloading and refilling. Availability constrains the start of unloading.
-- **Operational comparison.** Three departure times and two starting inventories are paired across methods. The joint planner uses two deterministic velocity initializations, a relaxed station product, threshold-based stop selection, a fixed-stop re-solve and exact recovery. If the selected stops fail, it tries allowing refills at all stations and stopping at each. The window-blind planner follows the same procedure with waiting omitted from its planning objective. Both are scored with exact waiting.
+- **Route.** The selected instance supplies the speed, fuel and clock profiles. The exact clock includes driving, waiting, unloading and refilling. Availability constrains the start of unloading.
+- **Cost comparison.** `cost_comparison.pdf` plots each recovered baseline's cumulative time and fuel costs minus the joint plan's costs at the same route endpoints. Arrival and departure are shown separately to expose waiting and refueling. Fuel cost includes both consumption and purchases, as in the objective; positive differences favor the joint plan. The figure requires a recovered joint plan and at least one recovered baseline. New runs save the three plans and their cost settings in `route_data.json`, so `julia --project=src/julia src/julia/src/plot.jl OUTPUT_DIR` can regenerate the figures without solving again. Older saved route files can still regenerate the route figure but lack the data needed for this cost comparison.
+- **Joint and window-blind planners.** Each uses two deterministic velocity initializations, a relaxed station product, threshold-based stop selection, a fixed-stop re-solve and exact recovery. If selected stops fail, it tries all stations. The window-blind planner omits waiting from its planning objective. Both are scored with exact waiting.
 - **Sequential baseline.** First minimize driving fuel for three travel-time budgets (1.05, 1.25 and 1.60 times the speed-limit travel time with mandatory stops). Then fit a refueling schedule, testing the mandatory stations, individual additional stations and all stations. Only endpoint speeds at and adjacent to added stops may change. Keep the feasible candidate with the lowest exact cost. The candidate station sets form a heuristic on routes with many stations.
-- **Operational table.** Feasible counts cover every attempted instance. Mean physical quantities and relative cost use the paired successes of that method and the joint planner. A positive relative cost means that the comparator cost more. The CSV of individual attempts includes objective values, elapsed time, waiting, liters purchased and liters consumed, with failed attempts marked explicitly.
-- **Sensitivity.** At each new departure time the joint planner solves again. The figure shows the selected relaxed plan's predicted duration, the recovered trip's exact duration, and a time-only replay of the recovered speeds and refills with smooth waiting. The latter isolates the time recursion and is omitted if replay leaves the surrogate time or fuel bounds. Cycle zero is the first availability window.
-- **Computational table.** Compare the first 12 segments (or the full route when shorter), the full route and a twice-refined grid. The prefix preserves the payload originally carried for later deliveries. Runtime includes both initializations and any stop restoration or retry, after warm-up. The reported median and 95th percentile include failures. On the prefix, enumerate optional refueling branches and window cycles that could improve the incumbent within its time-cost bound. Each subproblem permits service within its assigned window and uses exact consumption. Replay applies the earliest eligible service rule. The reference is the best exact cost among the incumbent and locally solved branches. Branch counts show successful over attempted solves. The gap is averaged only when at least one reference branch was solved. Enumeration is skipped above 512 branches per instance.
-
-For inclusion in LaTeX, load `booktabs` and `tabularx` and input each table body inside a full-width IEEE `table*` float. The bodies use the manuscript's `\CH` macro.
-
-The 200 L Bari–Roma case produces no refueling in the recovered solutions. The solver may fail for other starting fuel levels or departure times. Failed solves are reported as missing results and do not establish infeasibility. The objective includes both purchased and consumed fuel at the same coefficient.
+Failed solves are reported as missing results and do not establish infeasibility. The objective includes both purchased and consumed fuel at the same coefficient.
